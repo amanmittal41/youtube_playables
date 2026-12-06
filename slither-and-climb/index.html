@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Slither & Climb</title>
+<!-- YouTube Playables SDK: must load before any game code -->
+<script src="https://www.youtube.com/game_api/v1"></script>
+<style>
+/*
+VOICE: playful jungle board game, warm and chunky
+IDEA: a painted wooden board inside a carved game box
+PICTURE: the 10x10 board itself, with fat cartoon snakes and wooden ladders
+COLOUR and TYPE: deep jungle green housing, leaf-green board, sunny gold accent; system rounded sans (no external fonts allowed in Playables)
+LAYOUT: board fills the screen; side panel in landscape, bottom panel in portrait
+*/
+:root{--bg:#16301a;--panel:#20442a;--ink:#f4f1e6;--gold:#ffd166;--dim:rgba(244,241,230,.7)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);
+  font:600 16px/1.3 ui-rounded,"SF Pro Rounded","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;transition:background .4s}
+#app{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;gap:14px;
+  padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+#app.port{flex-direction:column}
+#app.land{flex-direction:row}
+#board{display:block;border-radius:14px;box-shadow:0 0 0 6px #6b4423,0 0 0 9px #3d2614,0 14px 30px rgba(0,0,0,.5);cursor:pointer}
+#panel{display:flex;gap:10px;background:var(--panel);border-radius:16px;padding:12px;box-shadow:inset 0 2px 0 rgba(255,255,255,.08),0 8px 20px rgba(0,0,0,.35)}
+.port #panel{flex-direction:row;align-items:stretch}
+.land #panel{flex-direction:column}
+#info{flex:1;display:flex;flex-direction:column;gap:8px;min-height:0}
+#players{display:grid;gap:4px}
+.pl{display:flex;align-items:center;gap:8px;padding:3px 8px;border-radius:10px;font-size:14px;opacity:.75;transition:background .2s,opacity .2s}
+.pl.on{background:rgba(255,209,102,.18);opacity:1;box-shadow:inset 0 0 0 2px var(--gold)}
+.pl i{width:16px;height:16px;border-radius:50%;flex:none;box-shadow:inset -2px -2px 0 rgba(0,0,0,.25),0 0 0 2px rgba(0,0,0,.35)}
+.pl b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.pl span{font-variant-numeric:tabular-nums;color:var(--gold)}
+#msg{font-size:15px;line-height:1.3;height:2.6em;overflow:hidden;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.paused *{animation-play-state:paused!important}
+#ctrl{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+.land #ctrl{flex-direction:row;justify-content:space-between}
+#dice{width:var(--die,84px);height:var(--die,84px);flex:none;border:0;border-radius:18px;background:#fffaf0;cursor:pointer;padding:10px;
+  box-shadow:inset -4px -6px 0 #d9cfb8,0 6px 0 #8a6a3a,0 10px 18px rgba(0,0,0,.4);transition:transform .1s,opacity .2s}
+#dice:active{transform:translateY(3px)}
+#dice.off{opacity:.55;cursor:default}
+#dice.ready{animation:bob 1.1s ease-in-out infinite}
+#dice.roll{animation:shake .12s linear infinite}
+@keyframes bob{50%{transform:translateY(-5px)}}
+@keyframes shake{25%{transform:rotate(-12deg)}75%{transform:rotate(12deg)}}
+.die{display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);width:100%;height:100%}
+.die s{align-self:center;justify-self:center;width:calc(var(--die,84px)*.16);height:calc(var(--die,84px)*.16);border-radius:50%;background:#2b1d12;visibility:hidden}
+.die s.v{visibility:visible}
+.ib{border:0;background:rgba(255,255,255,.1);color:var(--ink);border-radius:12px;min-width:44px;height:44px;font:inherit;font-size:20px;cursor:pointer}
+.ib:active{background:rgba(255,255,255,.2)}
+#tools{display:flex;gap:8px}
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(8,20,10,.72);padding:16px;z-index:5}
+.ov.show{display:flex}
+.card{background:var(--panel);border-radius:22px;padding:22px 22px 18px;width:min(380px,100%);text-align:center;
+  box-shadow:0 0 0 4px #6b4423,0 20px 40px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:12px;max-height:100%;overflow:auto}
+h1{margin:0;font-size:clamp(30px,8vw,42px);line-height:1.05;color:var(--gold);text-shadow:0 3px 0 #6b4423}
+h2{margin:0;font-size:32px;line-height:1.05;color:var(--gold)}
+.lbl{font-size:14px;color:var(--dim);margin-bottom:4px}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;height:44px;border:0;border-radius:12px;background:rgba(255,255,255,.1);color:var(--ink);font:inherit;cursor:pointer}
+.seg button.sel{background:var(--gold);color:#2b1d12}
+.big{height:56px;border:0;border-radius:16px;background:var(--gold);color:#2b1d12;font:inherit;font-size:22px;font-weight:800;cursor:pointer;box-shadow:0 5px 0 #b8860b}
+.big:active{transform:translateY(3px);box-shadow:0 2px 0 #b8860b}
+.big.alt{background:rgba(255,255,255,.14);color:var(--ink);box-shadow:0 5px 0 rgba(0,0,0,.25)}
+.sec{height:46px;border:0;border-radius:14px;background:rgba(255,255,255,.12);color:var(--ink);font:inherit;cursor:pointer}
+.stats{font-size:13px;color:var(--dim)}
+.opts{display:flex;flex-direction:column;gap:12px}
+@media (max-height:460px) and (min-aspect-ratio:1/1){
+  .ov{padding:8px}
+  .card{width:min(620px,100%);padding:12px 16px;gap:8px}
+  h1{font-size:26px} h2{font-size:24px}
+  .opts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .seg button{height:40px;font-size:14px}
+  .big{height:46px;font-size:19px}
+  .sec{height:40px}
+}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){#dice.ready{animation:none}}
+</style>
+</head>
+<body>
+<div id="app" class="port">
+  <canvas id="board" aria-label="Game board"></canvas>
+  <div id="panel">
+    <div id="info">
+      <div id="players"></div>
+      <div id="msg"></div>
+    </div>
+    <div id="ctrl">
+      <button id="dice" aria-label="Roll"><div class="die"><s></s><s></s><s></s><s></s><s></s><s></s><s></s><s></s><s></s></div></button>
+      <div id="tools"><button class="ib" id="home" aria-label="New game">↺</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="ov" id="menu">
+  <div class="card">
+    <h1 data-i="title"></h1>
+    <div class="opts"><div><div class="lbl" data-i="opp"></div><div class="seg" id="oppSeg"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button></div></div>
+    <div><div class="lbl" data-i="board"></div><div class="seg" id="brdSeg"><button data-v="0" data-i="b0"></button><button data-v="1" data-i="b1"></button><button data-v="2" data-i="b2"></button></div></div></div>
+    <button class="big" id="cont" data-i="cont"></button>
+    <button class="big" id="play" data-i="play"></button>
+    <div class="stats" id="stats"></div>
+  </div>
+</div>
+
+<div class="ov" id="over">
+  <div class="card">
+    <h2 id="ovT"></h2>
+    <div id="ovS"></div>
+    <button class="big" id="again" data-i="again"></button>
+    <button class="sec" id="toMenu" data-i="menu"></button>
+  </div>
+</div>
+
+<script>
+{
+'use strict';
+// ---------- YouTube Playables SDK bridge (works outside YouTube too) ----------
+const YT = (typeof ytgame !== 'undefined' && ytgame && ytgame.IN_PLAYABLES_ENV) ? ytgame : null;
+const logErr = () => { try { YT && YT.health.logError(); } catch (e) {} };
+const logWarn = () => { try { YT && YT.health.logWarning(); } catch (e) {} };
+window.addEventListener('error', logErr);
+window.addEventListener('unhandledrejection', logErr);
+
+// ---------- Localisation ----------
+const STR = {
+  en:{title:'Slither & Climb',cont:'Continue',newg:'New game',opp:'Opponents',board:'Board',b0:'Jungle',b1:'Desert',b2:'Night',play:'Play',you:'You',bot:'Bot {n}',
+    yours:'Your turn — tap the die!',bots:'{n} is rolling…',ladder:'{n} climbed {a} → {b}!',snake:'{n} slid down {a} → {b}!',
+    six:'A six! Roll again.',bounce:'Too far — bounced back!',win:'You win!',lose:'{n} wins!',again:'Play again',menu:'Menu',
+    pts:'+{p} points · {r} rolls',stats:'Wins {w} · Games {g} · Points {s}'},
+  es:{title:'Repta y Trepa',cont:'Continuar',newg:'Nueva partida',opp:'Rivales',board:'Tablero',b0:'Selva',b1:'Desierto',b2:'Noche',play:'Jugar',you:'Tú',bot:'Bot {n}',
+    yours:'¡Tu turno! Toca el dado.',bots:'{n} está tirando…',ladder:'¡{n} subió {a} → {b}!',snake:'¡{n} bajó {a} → {b}!',
+    six:'¡Un seis! Tira otra vez.',bounce:'¡Te pasaste! Rebotas.',win:'¡Ganaste!',lose:'¡{n} gana!',again:'Otra vez',menu:'Menú',
+    pts:'+{p} puntos · {r} tiradas',stats:'Victorias {w} · Partidas {g} · Puntos {s}'},
+  pt:{title:'Rasteja e Sobe',cont:'Continuar',newg:'Novo jogo',opp:'Rivais',board:'Tabuleiro',b0:'Selva',b1:'Deserto',b2:'Noite',play:'Jogar',you:'Você',bot:'Bot {n}',
+    yours:'Sua vez! Toque no dado.',bots:'{n} está jogando…',ladder:'{n} subiu {a} → {b}!',snake:'{n} desceu {a} → {b}!',
+    six:'Um seis! Jogue de novo.',bounce:'Passou! Voltou.',win:'Você venceu!',lose:'{n} venceu!',again:'Jogar de novo',menu:'Menu',
+    pts:'+{p} pontos · {r} jogadas',stats:'Vitórias {w} · Partidas {g} · Pontos {s}'},
+  hi:{title:'साँप और सीढ़ी दौड़',cont:'जारी रखें',newg:'नया खेल',opp:'विरोधी',board:'बोर्ड',b0:'जंगल',b1:'रेगिस्तान',b2:'रात',play:'खेलें',you:'आप',bot:'बॉट {n}',
+    yours:'आपकी बारी — पासा दबाएँ!',bots:'{n} पासा फेंक रहा है…',ladder:'{n} सीढ़ी चढ़ा {a} → {b}!',snake:'{n} को साँप ने काटा {a} → {b}!',
+    six:'छक्का! फिर से फेंकें।',bounce:'ज़्यादा हो गया — वापस!',win:'आप जीत गए!',lose:'{n} जीत गया!',again:'फिर खेलें',menu:'मेनू',
+    pts:'+{p} अंक · {r} चालें',stats:'जीत {w} · खेल {g} · अंक {s}'}
+};
+let lang = 'en';
+const t = (k, v) => { let s = (STR[lang] && STR[lang][k]) || STR.en[k] || k; if (v) s = s.replace(/\{(\w+)\}/g, (m, x) => v[x] ?? m); return s; };
+const applyI18n = () => { document.querySelectorAll('[data-i]').forEach(e => e.textContent = t(e.dataset.i)); document.documentElement.lang = lang; };
+
+// ---------- Boards (original layouts) ----------
+const BOARDS = [
+  {lad:[[4,25],[13,46],[33,49],[42,63],[50,69],[62,81],[74,92]],sn:[[27,5],[40,3],[43,18],[54,31],[66,45],[76,58],[89,53],[99,41]],
+   cells:['#b8de7f','#93c95f'],bg:'#16301a',panel:'#20442a',num:'rgba(25,60,20,.6)'},
+  {lad:[[3,22],[11,28],[20,59],[37,56],[47,73],[61,78],[71,90],[80,97]],sn:[[25,7],[34,14],[48,26],[65,44],[69,51],[85,63],[94,72],[98,77]],
+   cells:['#f6dfab','#e8bf78'],bg:'#3a2413',panel:'#553419',num:'rgba(100,55,10,.6)'},
+  {lad:[[6,27],[9,51],[18,39],[30,52],[57,76],[66,87],[79,93]],sn:[[23,2],[45,16],[55,35],[64,36],[72,48],[83,61],[91,70],[97,78]],
+   cells:['#3d4d8c','#2e3b70'],bg:'#0c1230',panel:'#1b2452',num:'rgba(220,230,255,.55)'}
+];
+const SNAKE_COL = ['#e5484d','#8e4ec6','#f76b15','#0090ff','#d6409f','#12a594','#e5484d','#8e4ec6'];
+const TOKEN_COL = ['#ff4d6d','#4dabf7','#ffd43b','#69db7c'];
+
+const cellXY = n => { const r = Math.floor((n - 1) / 10), c0 = (n - 1) % 10, c = r % 2 ? 9 - c0 : c0; return {x: c + .5, y: 9 - r + .5}; };
+function snakePath(a, b) { // cell units, head -> tail
+  const A = cellXY(a), B = cellXY(b), dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy);
+  const nx = -dy / L, ny = dx / L, waves = Math.max(1, Math.round(L / 1.9)), pts = [];
+  for (let i = 0; i <= 48; i++) { const s = i / 48, env = Math.min(1, s * 5, (1 - s) * 5), o = Math.sin(s * waves * Math.PI * 2) * .32 * env;
+    pts.push({x: A.x + dx * s + nx * o, y: A.y + dy * s + ny * o}); }
+  return pts;
+}
+function linePath(a, b) { const A = cellXY(a), B = cellXY(b), pts = []; for (let i = 0; i <= 20; i++) pts.push({x: A.x + (B.x - A.x) * i / 20, y: A.y + (B.y - A.y) * i / 20}); return pts; }
+
+// ---------- State & save ----------
+// match = snapshot of the game in progress (null when none): board, token positions, roll counts, turn,
+// six streak, and `roll` = a die result already rolled but not yet moved (so closing the app can't re-roll it)
+const save = {v:2, wins:0, games:0, points:0, best:0, opp:1, board:0, match:null};
+let B = BOARDS[0], jumps = {}, players = [], turn = 0, phase = 'menu', sixRun = 0, gameId = 0, lastCell = 0;
+let paused = false, clock = 0, sdkAudio = true, loaded = false;
+
+async function loadSave() {
+  try {
+    const s = YT ? await YT.game.loadData() : (() => { try { return localStorage.getItem('slither_save'); } catch (e) { return null; } })();
+    const d = s ? JSON.parse(s) : null;
+    if (d && typeof d === 'object') for (const k in save) if (k !== 'match' && typeof d[k] === typeof save[k]) save[k] = d[k];
+    save.match = validMatch(d && d.match);
+  } catch (e) { logWarn(); }
+  loaded = true;
+}
+function validMatch(m) {
+  if (!m || typeof m !== 'object' || !Array.isArray(m.pos) || !Array.isArray(m.rolls)) return null;
+  const n = m.pos.length, int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
+  if (n < 2 || n > 4 || m.rolls.length !== n || !int(m.board, 0, BOARDS.length - 1) || !int(m.turn, 0, n - 1)) return null;
+  if (!m.pos.every(v => int(v, 1, 99)) || !m.rolls.every(v => int(v, 0, 1e6))) return null;
+  return {board: m.board, pos: m.pos, rolls: m.rolls, turn: m.turn, six: int(m.six, 0, 2) ? m.six : 0, roll: int(m.roll, 1, 6) ? m.roll : 0};
+}
+function snapshot(roll = 0) {
+  save.match = {board: save.board, pos: players.map(p => p.pos), rolls: players.map(p => p.rolls), turn, six: sixRun, roll};
+  persist();
+}
+function persist() {
+  if (!loaded) return;
+  const s = JSON.stringify(save);
+  try { if (YT) YT.game.saveData(s).catch(logWarn); else localStorage.setItem('slither_save', s); } catch (e) { logWarn(); }
+}
+function sendScore() { try { YT && YT.engagement.sendScore({value: save.points}).catch(logWarn); } catch (e) { logWarn(); } }
+
+// ---------- Pause-safe tween clock ----------
+const tasks = new Set(), parts = [];
+const tween = (ms, fn) => new Promise(res => tasks.add({t: 0, d: ms, fn, res}));
+const wait = ms => tween(ms, null);
+const ease = p => p < .5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2;
+function update(dt) {
+  clock += dt;
+  for (const k of [...tasks]) { k.t += dt; const p = Math.min(1, k.t / k.d); if (k.fn) k.fn(p); if (p >= 1) { tasks.delete(k); k.res(); } }
+  for (let i = parts.length - 1; i >= 0; i--) { const q = parts[i]; q.vy += .00002 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.r += q.vr * dt; q.life -= dt; if (q.life <= 0) parts.splice(i, 1); }
+}
+
+// ---------- Audio (synthesised, no files) ----------
+let actx = null;
+const audioOn = () => sdkAudio && !paused;
+function ensureAudio() {
+  if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; } }
+  if (actx.state === 'suspended' && audioOn()) actx.resume().catch(() => {});
+}
+function tone(f, d, type = 'square', vol = .06, f2, delay = 0) {
+  if (!actx || !audioOn()) return;
+  const o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime + delay;
+  o.type = type; o.frequency.setValueAtTime(f, t0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + d);
+  g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(.0001, t0 + d);
+  o.connect(g).connect(actx.destination); o.start(t0); o.stop(t0 + d + .02);
+}
+const sfx = {
+  tick: () => tone(700 + Math.random() * 300, .04, 'square', .03),
+  hop: i => tone(380 + i * 40, .08, 'triangle', .08),
+  ladder: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .14, 'triangle', .07, 0, i * .08)),
+  snake: () => tone(700, .6, 'sawtooth', .05, 90),
+  win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, .2, 'square', .05, 0, i * .12)),
+  lose: () => [392, 330, 262].forEach((f, i) => tone(f, .25, 'triangle', .07, 0, i * .18))
+};
+function setAudioState() { if (!actx) return; if (audioOn()) actx.resume().catch(() => {}); else actx.suspend().catch(() => {}); }
+
+// ---------- DOM ----------
+const $ = id => document.getElementById(id);
+const app = $('app'), cv = $('board'), ctx = cv.getContext('2d'), panel = $('panel'), diceBtn = $('dice');
+const pips = [...diceBtn.querySelectorAll('s')];
+const PIP = {1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+const setDie = v => pips.forEach((p, i) => p.classList.toggle('v', PIP[v].includes(i)));
+const setMsg = s => $('msg').textContent = s;
+let cache = document.createElement('canvas'), px = 0;
+
+function layout() {
+  const W = innerWidth, H = innerHeight, land = W > H * 1.15, m = Math.min(W, H);
+  app.className = land ? 'land' : 'port';
+  document.documentElement.style.setProperty('--die', Math.round(Math.max(48, Math.min(84, m * .15))) + 'px');
+  panel.style.height = 'auto';
+  let size;
+  if (land) {
+    const pw = Math.max(170, Math.min(300, W * .28));
+    panel.style.width = pw + 'px';
+    size = Math.min(H - 40, W - pw - 50);
+    panel.style.maxHeight = (H - 16) + 'px';
+  } else {
+    panel.style.maxHeight = '';
+    // measure the panel's real height at the width it will get, then give the rest to the board
+    let w = Math.min(W - 34, 560);
+    for (let i = 0; i < 2; i++) { panel.style.width = w + 'px'; size = Math.min(W - 34, H - panel.offsetHeight - 50); w = Math.max(size, Math.min(W - 34, 280)); }
+    panel.style.width = w + 'px';
+  }
+  size = Math.max(100, Math.floor(size));
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  cv.style.width = cv.style.height = size + 'px';
+  px = cv.width = cv.height = Math.round(size * dpr);
+  cache.width = cache.height = px;
+  drawBoard(); draw();
+}
+
+function drawBoard() {
+  const g = cache.getContext('2d'), cs = px / 10;
+  g.clearRect(0, 0, px, px);
+  for (let n = 1; n <= 100; n++) {
+    const {x, y} = cellXY(n), r = Math.floor((n - 1) / 10), c = Math.floor(x);
+    g.fillStyle = n === 100 ? '#ffd166' : B.cells[(r + c) % 2];
+    g.fillRect((x - .5) * cs, (y - .5) * cs, cs + 1, cs + 1);
+    g.fillStyle = n === 100 ? '#6b4423' : B.num; g.font = `700 ${cs * .24}px system-ui,sans-serif`; g.textBaseline = 'top';
+    g.fillText(n, (x - .45) * cs, (y - .45) * cs);
+  }
+  // finish flag on 100
+  const f = cellXY(100); g.fillStyle = '#6b4423'; g.fillRect(f.x * cs - cs * .05, (f.y - .2) * cs, cs * .06, cs * .55);
+  g.fillStyle = '#e5484d'; g.beginPath(); g.moveTo(f.x * cs, (f.y - .2) * cs); g.lineTo((f.x + .32) * cs, (f.y - .05) * cs); g.lineTo(f.x * cs, (f.y + .1) * cs); g.fill();
+  B.lad.forEach(([a, b]) => drawLadder(g, a, b, cs));
+  B.sn.forEach(([a, b], i) => drawSnake(g, jumps[a].path, SNAKE_COL[i % SNAKE_COL.length], cs));
+}
+function drawLadder(g, a, b, cs) {
+  const A = cellXY(a), Bp = cellXY(b), dx = Bp.x - A.x, dy = Bp.y - A.y, L = Math.hypot(dx, dy), nx = -dy / L * .17, ny = dx / L * .17;
+  g.lineCap = 'round';
+  const rail = (o, w, col) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo((A.x + nx * o) * cs, (A.y + ny * o) * cs); g.lineTo((Bp.x + nx * o) * cs, (Bp.y + ny * o) * cs); g.stroke(); };
+  const rungs = Math.max(2, Math.floor(L / .3));
+  for (const [w, col] of [[cs * .14, 'rgba(0,0,0,.25)'], [cs * .09, '#7a4a22'], [cs * .04, '#c08a4e']]) {
+    g.save(); if (col.startsWith('rgba')) g.translate(cs * .05, cs * .06);
+    rail(1, w, col); rail(-1, w, col);
+    g.strokeStyle = col; g.lineWidth = w * .8;
+    for (let i = 1; i < rungs; i++) { const s = i / rungs; g.beginPath(); g.moveTo((A.x + dx * s + nx) * cs, (A.y + dy * s + ny) * cs); g.lineTo((A.x + dx * s - nx) * cs, (A.y + dy * s - ny) * cs); g.stroke(); }
+    g.restore();
+  }
+}
+function drawSnake(g, pts, col, cs) {
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  const pass = (extra, color, dx = 0, dy = 0) => {
+    for (let i = 0; i < pts.length - 1; i++) { const s = i / pts.length;
+      g.strokeStyle = color; g.lineWidth = cs * (.26 - .18 * s) + extra; g.beginPath();
+      g.moveTo(pts[i].x * cs + dx, pts[i].y * cs + dy); g.lineTo(pts[i + 1].x * cs + dx, pts[i + 1].y * cs + dy); g.stroke(); }
+  };
+  pass(0, 'rgba(0,0,0,.25)', cs * .05, cs * .07);
+  pass(cs * .05, '#1d1a16'); pass(0, col);
+  g.fillStyle = 'rgba(255,255,255,.35)';
+  for (let i = 3; i < pts.length - 3; i += 4) { const s = i / pts.length; g.beginPath(); g.arc(pts[i].x * cs, pts[i].y * cs, cs * (.06 - .04 * s), 0, 7); g.fill(); }
+  // head
+  const h = pts[0], n = pts[3], ang = Math.atan2(h.y - n.y, h.x - n.x);
+  g.save(); g.translate(h.x * cs, h.y * cs); g.rotate(ang);
+  g.strokeStyle = '#e5484d'; g.lineWidth = cs * .03; g.beginPath(); g.moveTo(cs * .18, 0); g.lineTo(cs * .32, 0); g.lineTo(cs * .37, -cs * .05); g.moveTo(cs * .32, 0); g.lineTo(cs * .37, cs * .05); g.stroke();
+  g.fillStyle = '#1d1a16'; g.beginPath(); g.ellipse(0, 0, cs * .24, cs * .19, 0, 0, 7); g.fill();
+  g.fillStyle = col; g.beginPath(); g.ellipse(0, 0, cs * .21, cs * .16, 0, 0, 7); g.fill();
+  for (const s of [-1, 1]) { g.fillStyle = '#fff'; g.beginPath(); g.arc(cs * .06, s * cs * .08, cs * .055, 0, 7); g.fill();
+    g.fillStyle = '#111'; g.beginPath(); g.arc(cs * .08, s * cs * .08, cs * .028, 0, 7); g.fill(); }
+  g.restore();
+}
+
+function draw() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, px, px); ctx.drawImage(cache, 0, 0);
+  const cs = px / 10;
+  if (lastCell && phase !== 'menu') { const c = cellXY(lastCell); ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = cs * .05; ctx.strokeRect((c.x - .46) * cs, (c.y - .46) * cs, cs * .92, cs * .92); }
+  // group idle tokens on the same cell
+  const groups = {}; players.forEach((p, i) => { if (!p.moving) (groups[p.pos] = groups[p.pos] || []).push(i); });
+  const off = players.map(() => ({dx: 0, dy: 0, s: 1}));
+  for (const k in groups) { const gp = groups[k]; if (gp.length > 1) gp.forEach((i, j) => { const a = j / gp.length * Math.PI * 2 - Math.PI * .75; off[i] = {dx: Math.cos(a) * .2, dy: Math.sin(a) * .2, s: .78}; }); }
+  const order = players.map((_, i) => i).sort((a, b) => (a === turn) - (b === turn));
+  for (const i of order) {
+    const p = players[i], o = off[i], r = cs * .27 * o.s, x = (p.x + o.dx) * cs, y = (p.y + o.dy) * cs, lift = p.lift * cs * .45;
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(x, y + r * .7, r * (1 - p.lift * .3), r * .35, 0, 0, 7); ctx.fill();
+    if (i === turn && phase !== 'over') { ctx.strokeStyle = '#fff'; ctx.lineWidth = cs * .04; ctx.globalAlpha = .5 + .5 * Math.sin(clock / 180);
+      ctx.beginPath(); ctx.arc(x, y - lift, r * 1.3, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
+    const gr = ctx.createRadialGradient(x - r * .35, y - lift - r * .4, r * .1, x, y - lift, r);
+    gr.addColorStop(0, '#fff'); gr.addColorStop(.35, p.color); gr.addColorStop(1, shade(p.color));
+    ctx.fillStyle = gr; ctx.strokeStyle = '#1d1a16'; ctx.lineWidth = cs * .035;
+    ctx.beginPath(); ctx.arc(x, y - lift, r, 0, 7); ctx.fill(); ctx.stroke();
+    if (!p.bot) { ctx.fillStyle = '#1d1a16'; ctx.font = `800 ${r}px system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('★', x, y - lift + r * .05); ctx.textAlign = 'start'; }
+  }
+  for (const q of parts) { ctx.save(); ctx.translate(q.x * px, q.y * px); ctx.rotate(q.r); ctx.fillStyle = q.c; ctx.globalAlpha = Math.min(1, q.life / 400); ctx.fillRect(-cs * .08, -cs * .04, cs * .16, cs * .08); ctx.restore(); }
+}
+const shade = hex => { const n = parseInt(hex.slice(1), 16); return `rgb(${(n >> 16) * .55 | 0},${(n >> 8 & 255) * .55 | 0},${(n & 255) * .55 | 0})`; };
+
+// ---------- UI ----------
+function renderPlayers() {
+  $('players').innerHTML = players.map((p, i) => `<div class="pl${i === turn && phase !== 'over' ? ' on' : ''}"><i style="background:${p.color}"></i><b>${p.name}</b><span>${p.pos}</span></div>`).join('');
+  const mine = phase === 'await' && players[turn] && !players[turn].bot;
+  diceBtn.classList.toggle('off', !mine); diceBtn.classList.toggle('ready', mine);
+}
+function setTheme() { document.documentElement.style.setProperty('--panel', B.panel); document.body.style.background = B.bg; document.documentElement.style.setProperty('--bg', B.bg); }
+function renderMenu() {
+  document.querySelectorAll('#oppSeg button').forEach(b => b.classList.toggle('sel', +b.dataset.v === save.opp));
+  document.querySelectorAll('#brdSeg button').forEach(b => b.classList.toggle('sel', +b.dataset.v === save.board));
+  $('stats').textContent = t('stats', {w: save.wins, g: save.games, s: save.points});
+  $('cont').style.display = save.match ? '' : 'none';
+  $('play').textContent = t(save.match ? 'newg' : 'play');
+  $('play').classList.toggle('alt', !!save.match);
+}
+function selectBoard(i) {
+  B = BOARDS[i]; jumps = {};
+  B.lad.forEach(([a, b]) => jumps[a] = {to: b, up: true, path: linePath(a, b)});
+  B.sn.forEach(([a, b]) => jumps[a] = {to: b, up: false, path: snakePath(a, b)});
+  setTheme(); if (px) drawBoard();
+}
+
+// ---------- Game flow ----------
+function setupGame(m) {
+  gameId++; tasks.clear(); parts.length = 0; sixRun = m.six; turn = m.turn; lastCell = 0;
+  save.board = m.board; selectBoard(m.board);
+  players = m.pos.map((pos, i) => { const c = cellXY(pos);
+    return {name: i ? t('bot', {n: i}) : t('you'), color: TOKEN_COL[i], bot: i > 0, pos, x: c.x, y: c.y, lift: 0, moving: false, rolls: m.rolls[i]}; });
+  $('menu').classList.remove('show'); $('over').classList.remove('show');
+  renderPlayers(); layout();
+}
+function newGame() {
+  const n = save.opp + 1;
+  setupGame({board: save.board, pos: Array(n).fill(1), rolls: Array(n).fill(0), turn: 0, six: 0});
+  startTurn();
+}
+function continueGame() {
+  const m = save.match; if (!m) return newGame();
+  setupGame(m);
+  if (m.roll) { const id = gameId; setDie(m.roll); phase = 'moving'; renderPlayers(); wait(500).then(() => { if (id === gameId) playTurn(m.roll); }); }
+  else startTurn();
+}
+function startTurn() {
+  const id = gameId, p = players[turn];
+  phase = 'await'; renderPlayers(); snapshot();
+  if (p.bot) { setMsg(t('bots', {n: p.name})); wait(700).then(() => { if (id === gameId && phase === 'await') playTurn(); }); }
+  else setMsg(t('yours'));
+}
+async function playTurn(forced = 0) {
+  const id = gameId, p = players[turn];
+  let v = forced;
+  if (!v) {
+    phase = 'rolling'; renderPlayers(); ensureAudio();
+    diceBtn.classList.add('roll');
+    let last = -1;
+    await tween(560, k => { const step = Math.floor(k * 9); if (step !== last) { last = step; setDie(1 + Math.floor(Math.random() * 6)); sfx.tick(); } });
+    if (id !== gameId) return;
+    diceBtn.classList.remove('roll');
+    v = 1 + Math.floor(Math.random() * 6); setDie(v); p.rolls++;
+    snapshot(v); // the roll is saved before the token moves
+  }
+  phase = 'moving'; renderPlayers();
+  await wait(200); if (id !== gameId) return;
+  // hop cell by cell (bounce back from 100)
+  let dir = 1; p.moving = true;
+  for (let i = 0; i < v; i++) {
+    if (p.pos === 100) { dir = -1; setMsg(t('bounce')); }
+    const from = cellXY(p.pos), to = cellXY(p.pos + dir);
+    sfx.hop(i);
+    await tween(170, k => { const e = ease(k); p.x = from.x + (to.x - from.x) * e; p.y = from.y + (to.y - from.y) * e; p.lift = Math.sin(k * Math.PI); });
+    if (id !== gameId) return;
+    p.pos += dir; renderPlayers();
+  }
+  p.lift = 0; lastCell = p.pos;
+  const j = jumps[p.pos];
+  if (j) {
+    await wait(150); if (id !== gameId) return;
+    setMsg(t(j.up ? 'ladder' : 'snake', {n: p.name, a: p.pos, b: j.to}));
+    j.up ? sfx.ladder() : sfx.snake();
+    const pts = j.path, n = pts.length - 1;
+    await tween(380 + n * 18, k => { const f = ease(k) * n, i = Math.min(n - 1, Math.floor(f)), r = f - i;
+      p.x = pts[i].x + (pts[i + 1].x - pts[i].x) * r; p.y = pts[i].y + (pts[i + 1].y - pts[i].y) * r; p.lift = j.up ? .3 : 0; });
+    if (id !== gameId) return;
+    p.pos = j.to; p.lift = 0; lastCell = p.pos; renderPlayers();
+  }
+  const c = cellXY(p.pos); p.x = c.x; p.y = c.y; p.moving = false;
+  if (p.pos === 100) return finish(p);
+  if (v === 6 && sixRun < 2) { sixRun++; setMsg(t('six')); await wait(600); }
+  else { sixRun = 0; if (!j) await wait(250); turn = (turn + 1) % players.length; }
+  if (id !== gameId) return;
+  startTurn();
+}
+function finish(p) {
+  phase = 'over'; renderPlayers();
+  const won = !p.bot, me = players[0];
+  const pts = won ? 100 + Math.max(0, 40 - me.rolls) * 5 : 10;
+  save.games++; save.points += pts; save.match = null;
+  if (won) { save.wins++; if (!save.best || me.rolls < save.best) save.best = me.rolls; }
+  persist(); sendScore();
+  if (won) { sfx.win(); for (let i = 0; i < 90; i++) parts.push({x: .5, y: .45, vx: (Math.random() - .5) * .0016, vy: -Math.random() * .0012 - .0002, r: 0, vr: (Math.random() - .5) * .02, life: 1400 + Math.random() * 800, c: TOKEN_COL[i % 4]}); }
+  else sfx.lose();
+  setMsg(won ? t('win') : t('lose', {n: p.name}));
+  const id = gameId;
+  wait(1100).then(() => { if (id !== gameId) return;
+    $('ovT').textContent = won ? t('win') : t('lose', {n: p.name});
+    $('ovS').textContent = t('pts', {p: pts, r: me.rolls});
+    $('over').classList.add('show'); });
+}
+function toMenu() {
+  gameId++; tasks.clear(); phase = 'menu'; renderMenu();
+  $('over').classList.remove('show'); $('menu').classList.add('show');
+}
+function tryRoll() { if (!paused && phase === 'await' && !players[turn].bot) playTurn(); }
+
+// ---------- Input ----------
+const tap = (el, fn) => el.addEventListener('click', e => { e.currentTarget.blur(); ensureAudio(); fn(e); });
+tap(diceBtn, tryRoll);
+cv.addEventListener('pointerdown', () => { ensureAudio(); tryRoll(); });
+tap($('play'), newGame); tap($('cont'), continueGame); tap($('again'), newGame); tap($('toMenu'), toMenu); tap($('home'), toMenu);
+document.querySelectorAll('#oppSeg button').forEach(b => tap(b, () => { save.opp = +b.dataset.v; renderMenu(); persist(); }));
+document.querySelectorAll('#brdSeg button').forEach(b => tap(b, () => { save.board = +b.dataset.v; selectBoard(save.board); renderMenu(); persist(); }));
+window.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { if ($('over').classList.contains('show')) toMenu(); return; }
+  if (e.code !== 'Space' && e.code !== 'Enter') return;
+  e.preventDefault(); if (e.repeat || paused) return; ensureAudio();
+  if (phase === 'menu') save.match ? continueGame() : newGame(); else if ($('over').classList.contains('show')) newGame(); else tryRoll();
+});
+document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('touchmove', e => e.preventDefault(), {passive: false});
+window.addEventListener('resize', layout);
+
+// ---------- Pause / resume / audio from YouTube ----------
+const pause = () => { paused = true; document.body.classList.add('paused'); setAudioState(); persist(); };
+const resume = () => { paused = false; document.body.classList.remove('paused'); setAudioState(); };
+// Outside YouTube only (local testing). Inside YouTube, onPause/onResume are the only pause signals allowed.
+if (!YT) document.addEventListener('visibilitychange', () => document.hidden ? pause() : resume());
+if (YT) {
+  try {
+    YT.system.onPause(pause); YT.system.onResume(resume);
+    sdkAudio = YT.system.isAudioEnabled();
+    YT.system.onAudioEnabledChange(on => { sdkAudio = on; setAudioState(); });
+  } catch (e) { logWarn(); }
+}
+
+// ---------- Main loop ----------
+let prev = 0;
+function frame(now) {
+  const dt = Math.max(0, Math.min(50, now - (prev || now))); prev = now; // never let time run backwards
+  if (!paused) { update(dt); draw(); }
+  requestAnimationFrame(frame);
+}
+
+// ---------- Boot: first frame -> load -> game ready ----------
+(async () => {
+  selectBoard(0); layout(); setDie(6); draw();
+  // gameReady must never come before firstFrameReady, even when the SDK answers instantly
+  const firstFrame = new Promise(res => requestAnimationFrame(() => { try { YT && YT.game.firstFrameReady(); } catch (e) { logWarn(); } res(); }));
+  try { const l = YT ? await YT.system.getLanguage() : 'en'; lang = (l || 'en').slice(0, 2).toLowerCase(); } catch (e) { logWarn(); }
+  if (!STR[lang]) lang = 'en';
+  await loadSave();
+  applyI18n(); selectBoard(save.board); renderMenu();
+  $('menu').classList.add('show');
+  requestAnimationFrame(frame);
+  await firstFrame;
+  try { YT && YT.game.gameReady(); } catch (e) { logWarn(); }
+})();
+}
+</script>
+</body>
+</html>
