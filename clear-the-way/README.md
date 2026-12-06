@@ -22,7 +22,7 @@ and the menu shows **Continue · Level N**. Close the YouTube app mid-level and 
 | SDK first | `game_api/v1` script in `<head>` before game code |
 | `firstFrameReady()` → `gameReady()` | First board frame drawn → after save + language load, menu interactive |
 | Pause/resume | Only `onPause`/`onResume` inside YouTube; loop, input, animations and audio stop; saves on pause |
-| Audio | `isAudioEnabled()` + `onAudioEnabledChange`; no in-game mute; starts after a tap |
+| Audio | `isAudioEnabled()` + `onAudioEnabledChange`; starts after a tap; no master mute. A "Sound effects" volume slider (settings button, saved in the save as `vol`) scales effects only; YouTube's mute always wins |
 | Save | `loadData()` before any `saveData()`; old/corrupt saves tolerated; < 1 KiB |
 | Score | `sendScore` = best level cleared, the same `best` stored in the save |
 | Language | `system.getLanguage()` only → English, Spanish, Portuguese, Hindi |

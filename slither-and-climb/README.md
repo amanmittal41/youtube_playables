@@ -23,13 +23,13 @@ Save JSON: `{v:2, wins, games, points, best, opp, board, match}`; `match` = `{bo
 | `firstFrameReady()` | Called right after the first board frame renders |
 | `gameReady()` | Called once save data and language are loaded and the menu is interactive |
 | `onPause` / `onResume` | Game clock, bot turns, input, rendering, CSS animations and audio all stop; progress saved on pause. Page Visibility API is used **only** outside YouTube |
-| Audio | Initialised from `isAudioEnabled()`, updated by `onAudioEnabledChange`; starts only after a tap; no in-game mute button (YouTube's mute is the only one) |
+| Audio | Initialised from `isAudioEnabled()`, updated by `onAudioEnabledChange`; starts only after a tap; no master mute. A "Sound effects" volume slider (settings button, saved as `vol`) scales effects only; YouTube's mute always wins |
 | Cloud save | `loadData()` awaited before any `saveData()`; mid-match resume (see above); old/corrupt saves tolerated; < 1 KiB; localStorage only when outside YouTube |
 | Score | `engagement.sendScore({value})` = total points, the same number stored in the save |
 | Localisation | `system.getLanguage()` only (never `navigator.language`) → English, Spanish, Portuguese, Hindi |
 | Error reporting | `health.logError()` on uncaught errors, `logWarning()` on recoverable ones |
 | No external requests | All graphics drawn on canvas, all sounds synthesised, system fonts only |
-| No external links / popups / ads / share prompts / exit button | None; the only in-game button is ↺ (new game), not a look-alike of YouTube's close/mute/menu icons |
+| No external links / popups / ads / share prompts / exit button | None; in-game buttons are ↺ (new game) and a sliders icon (sound settings), not look-alikes of YouTube's close/mute/menu icons |
 | Responsive | Tested 9:32 → 32:9 (320×568 up to 1280×360); panel measured, board gets the rest; HiDPI canvas; state kept on resize |
 | Input | Touch + mouse for everything; Space/Enter roll; Esc closes the result dialog (never preventDefault on Esc) |
 | Works outside YouTube | All SDK calls guarded by `ytgame.IN_PLAYABLES_ENV` |

@@ -26,6 +26,6 @@ and on `onPause`. On return the level is regenerated from its number and the mov
 
 ## Playables checklist
 SDK first; `firstFrameReady` then `gameReady`; only `onPause`/`onResume` inside YouTube; `isAudioEnabled` + `onAudioEnabledChange`,
-no in-game mute; `loadData` before any `saveData`; `getLanguage` only (English, Spanish, Portuguese, Hindi); `health.logError`;
+no master mute, only a "Sound effects" volume slider (saved as `vol`) that YouTube's mute overrides; `loadData` before any `saveData`; `getLanguage` only (English, Spanish, Portuguese, Hindi); `health.logError`;
 no network, links, ads or exit button. Touch + mouse; keys: arrows move, Space/Enter select and pour, Z undo, R restart, H hint, Esc closes dialog.
 Run `bash ../check-bundle.sh tube-sort` before uploading.

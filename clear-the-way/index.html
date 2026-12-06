@@ -53,6 +53,9 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 @media (max-height:440px) and (min-aspect-ratio:1/1){
   .card{padding:14px 18px;gap:8px}.logo{display:none}h1{font-size:28px}h2{font-size:24px}.big{height:46px;font-size:18px}.stars svg{width:30px;height:30px}
 }
+@media (max-width:380px){#hud{gap:6px;padding-left:10px}#lvl{font-size:17px}#hearts{gap:2px}#hearts svg{width:20px;height:20px}#btns{gap:6px}.ib{width:42px;height:42px}}
+#vol{width:100%;height:40px;accent-color:var(--coral);cursor:pointer}
+.volv{font-size:15px;opacity:.75;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -63,6 +66,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
     <div id="btns">
       <button class="ib" id="hint" aria-label="Hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg><b id="hintN">3</b></button>
       <button class="ib" id="restart" aria-label="Restart level"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v5h5"/></svg></button>
+      <button class="ib" id="sndBtn" aria-label="Sound settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h3M13 17h7"/><circle cx="16" cy="7" r="2.3"/><circle cx="10" cy="17" r="2.3"/></svg></button>
     </div>
   </div>
   <canvas id="board" aria-label="Puzzle board"></canvas>
@@ -88,6 +92,13 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <button class="big" id="retry" data-i="retry"></button>
 </div></div>
 
+<div class="ov" id="snd"><div class="card">
+  <h2 data-i="sound"></h2>
+  <input type="range" id="vol" min="0" max="100" step="5" aria-label="Sound effects volume">
+  <div class="volv" id="volV"></div>
+  <button class="big" id="sndDone" data-i="done"></button>
+</div></div>
+
 <script>
 {
 'use strict';
@@ -101,20 +112,20 @@ window.addEventListener('unhandledrejection', logErr);
 // ---------- Localisation (language comes only from the SDK) ----------
 const STR = {
   en:{title:'Clear the Way',tip:'Tap an arrow to slide it off the board. If something is in its way, you lose a heart.',play:'Play · Level {n}',cont:'Continue · Level {n}',
-    level:'Level {n}',stats:'Best level {b} · {s} stars',clear:'Level {n} cleared!',next:'Next level',fail:'Out of hearts',failTip:'Look for arrows with a clear path first.',retry:'Try again'},
+    level:'Level {n}',stats:'Best level {b} · {s} stars',clear:'Level {n} cleared!',next:'Next level',fail:'Out of hearts',failTip:'Look for arrows with a clear path first.',retry:'Try again',sound:'Sound effects',done:'Done'},
   es:{title:'Despeja el Camino',tip:'Toca una flecha para sacarla del tablero. Si algo la bloquea, pierdes un corazón.',play:'Jugar · Nivel {n}',cont:'Continuar · Nivel {n}',
-    level:'Nivel {n}',stats:'Mejor nivel {b} · {s} estrellas',clear:'¡Nivel {n} superado!',next:'Siguiente nivel',fail:'Sin corazones',failTip:'Busca primero flechas con camino libre.',retry:'Reintentar'},
+    level:'Nivel {n}',stats:'Mejor nivel {b} · {s} estrellas',clear:'¡Nivel {n} superado!',next:'Siguiente nivel',fail:'Sin corazones',failTip:'Busca primero flechas con camino libre.',retry:'Reintentar',sound:'Efectos de sonido',done:'Listo'},
   pt:{title:'Abra Caminho',tip:'Toque numa seta para tirá-la do tabuleiro. Se algo bloquear, você perde um coração.',play:'Jogar · Nível {n}',cont:'Continuar · Nível {n}',
-    level:'Nível {n}',stats:'Melhor nível {b} · {s} estrelas',clear:'Nível {n} concluído!',next:'Próximo nível',fail:'Sem corações',failTip:'Procure primeiro setas com caminho livre.',retry:'Tentar de novo'},
+    level:'Nível {n}',stats:'Melhor nível {b} · {s} estrelas',clear:'Nível {n} concluído!',next:'Próximo nível',fail:'Sem corações',failTip:'Procure primeiro setas com caminho livre.',retry:'Tentar de novo',sound:'Efeitos sonoros',done:'Pronto'},
   hi:{title:'रास्ता साफ़ करो',tip:'तीर को बोर्ड से बाहर भेजने के लिए टैप करें। रास्ते में कुछ हो तो एक दिल जाएगा।',play:'खेलें · लेवल {n}',cont:'जारी रखें · लेवल {n}',
-    level:'लेवल {n}',stats:'सबसे अच्छा लेवल {b} · {s} सितारे',clear:'लेवल {n} पूरा!',next:'अगला लेवल',fail:'दिल ख़त्म',failTip:'पहले वे तीर चुनें जिनका रास्ता खुला हो।',retry:'फिर कोशिश करें'}
+    level:'लेवल {n}',stats:'सबसे अच्छा लेवल {b} · {s} सितारे',clear:'लेवल {n} पूरा!',next:'अगला लेवल',fail:'दिल ख़त्म',failTip:'पहले वे तीर चुनें जिनका रास्ता खुला हो।',retry:'फिर कोशिश करें',sound:'साउंड इफ़ेक्ट',done:'ठीक है'}
 };
 let lang = 'en';
 const t = (k, v) => { let s = (STR[lang] && STR[lang][k]) || STR.en[k]; if (v) s = s.replace(/\{(\w+)\}/g, (m, x) => v[x] ?? m); return s; };
 const applyI18n = () => { document.querySelectorAll('[data-i]').forEach(e => e.textContent = t(e.dataset.i)); document.documentElement.lang = lang; };
 
 // ---------- Save data (cloud save via SDK; resume mid-level) ----------
-const save = {v:1, level:1, best:0, stars:0, removed:[], hearts:3, mistakes:0, hints:3};
+const save = {v:1, level:1, best:0, stars:0, removed:[], hearts:3, mistakes:0, hints:3, vol:1};
 let loaded = false;
 async function loadSave() {
   try {
@@ -124,6 +135,7 @@ async function loadSave() {
     save.removed = save.removed.filter(Number.isInteger);
     save.level = Math.max(1, save.level | 0);
     save.hints = Math.max(0, Math.min(3, save.hints | 0));
+    save.vol = Math.max(0, Math.min(1, save.vol));
     // closed while the last heart was being lost (or a bad save): start the level fresh, as a fail would
     if (!(save.hearts >= 1 && save.hearts <= 3)) { save.removed = []; save.hearts = 3; save.mistakes = 0; save.hints = 3; }
   } catch (e) { logWarn(); }
@@ -179,16 +191,16 @@ function update(dt) {
 }
 
 // ---------- Audio (synthesised; follows YouTube's audio setting) ----------
-let actx = null, sdkAudio = true;
+let actx = null, mg = null, sdkAudio = true;
 const audioOn = () => sdkAudio && !paused;
-function ensureAudio() { if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; } } if (actx.state === 'suspended' && audioOn()) actx.resume().catch(() => {}); }
+function ensureAudio() { if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; } } if (!mg) { mg = actx.createGain(); mg.gain.value = save.vol; mg.connect(actx.destination); } if (actx.state === 'suspended' && audioOn()) actx.resume().catch(() => {}); }
 function setAudioState() { if (!actx) return; audioOn() ? actx.resume().catch(() => {}) : actx.suspend().catch(() => {}); }
 function tone(f, d, type = 'sine', vol = .08, f2, delay = 0) {
-  if (!actx || !audioOn()) return;
+  if (!actx || !audioOn() || save.vol <= 0) return;
   const o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime + delay;
   o.type = type; o.frequency.setValueAtTime(f, t0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + d);
   g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(.0001, t0 + d);
-  o.connect(g).connect(actx.destination); o.start(t0); o.stop(t0 + d + .02);
+  o.connect(g).connect(mg || actx.destination); o.start(t0); o.stop(t0 + d + .02);
 }
 const sfx = {
   whoosh: () => tone(300 + Math.random() * 80, .18, 'triangle', .08, 900),
@@ -320,6 +332,14 @@ function restartLevel() { if (phase !== 'play') return; save.removed = []; save.
 
 // ---------- Input: touch, mouse, keyboard ----------
 const tap = (el, fn) => el.addEventListener('click', e => { e.currentTarget.blur(); ensureAudio(); fn(); });
+// ---------- Volume: sound effects only. YouTube's own mute (isAudioEnabled) always wins. ----------
+const volEl = $('vol');
+const showVol = () => { volEl.value = Math.round(save.vol * 100); $('volV').textContent = volEl.value + '%'; };
+const sndOpen = () => $('snd').classList.contains('show');
+const closeSnd = () => $('snd').classList.remove('show');
+volEl.addEventListener('input', () => { save.vol = volEl.value / 100; if (mg) mg.gain.value = save.vol; $('volV').textContent = volEl.value + '%'; });
+volEl.addEventListener('change', () => { persist(); ensureAudio(); tone(660, .12, 'sine', .08); });
+tap($('sndBtn'), () => { showVol(); $('snd').classList.add('show'); }); tap($('sndDone'), closeSnd);
 tap($('play'), startLevel); tap($('next'), startLevel); tap($('retry'), startLevel);
 tap($('hint'), useHint); tap($('restart'), restartLevel);
 cv.addEventListener('pointerdown', e => {
@@ -328,6 +348,7 @@ cv.addEventListener('pointerdown', e => {
   tapCell(Math.floor((bx - pad) / cs), Math.floor((by - pad) / cs));
 });
 window.addEventListener('keydown', e => {
+  if (sndOpen()) { if (e.key === 'Escape' || e.key === 'Enter') closeSnd(); return; } // settings open: the slider gets the keys
   if (e.key === 'Escape') { if ($('win').classList.contains('show') || $('fail').classList.contains('show')) startLevel(); return; } // never preventDefault on Esc
   if (paused) return;
   const dir = {ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3}[e.key];

@@ -45,6 +45,8 @@ p{margin:0;color:var(--dim);font-size:15px;font-weight:600;max-width:32ch}
 .small{font-size:13px;color:var(--dim)}
 button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 @media (max-height:440px) and (min-aspect-ratio:1/1){.card{padding:14px 18px;gap:8px}.logo{display:none}h1{font-size:28px}h2{font-size:22px}.big{height:46px;font-size:18px}.stars svg{width:30px;height:30px}}
+#vol{width:100%;height:40px;accent-color:var(--acc);cursor:pointer}
+.volv{font-size:15px;opacity:.75;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -54,6 +56,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
     <button class="ib" id="undo" aria-label="Undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
     <button class="ib" id="restart" aria-label="Restart level"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v5h5"/></svg></button>
     <button class="ib" id="hint" aria-label="Hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg></button>
+      <button class="ib" id="sndBtn" aria-label="Sound settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h3M13 17h7"/><circle cx="16" cy="7" r="2.3"/><circle cx="10" cy="17" r="2.3"/></svg></button>
   </div>
   <div id="stage"><canvas id="cv" aria-label="Tube rack"></canvas></div>
 </div>
@@ -76,6 +79,13 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <button class="big" id="next" data-i="next"></button>
 </div></div>
 
+<div class="ov" id="snd"><div class="card">
+  <h2 data-i="sound"></h2>
+  <input type="range" id="vol" min="0" max="100" step="5" aria-label="Sound effects volume">
+  <div class="volv" id="volV"></div>
+  <button class="big" id="sndDone" data-i="done"></button>
+</div></div>
+
 <script>
 {
 'use strict';
@@ -90,16 +100,16 @@ window.addEventListener('unhandledrejection', logErr);
 const STR = {
   en:{title:'Tube Sort',tip:'Tap a tube, then tap another to pour. Pour only onto the same colour or into an empty tube. Sort every colour into its own tube.',
     play:'Play · Level {n}',cont:'Continue · Level {n}',stats:'Best level {b} · {s} stars',level:'Level {n}',moves:'Moves {m} · Par {p}',
-    clear:'Level {n} sorted!',done:'{m} moves · par {p}',next:'Next level'},
+    clear:'Level {n} sorted!',done:'{m} moves · par {p}',next:'Next level',sound:'Sound effects',done:'Done'},
   es:{title:'Ordena Tubos',tip:'Toca un tubo y luego otro para verter. Solo sobre el mismo color o en un tubo vacío. Deja cada color en su propio tubo.',
     play:'Jugar · Nivel {n}',cont:'Continuar · Nivel {n}',stats:'Mejor nivel {b} · {s} estrellas',level:'Nivel {n}',moves:'Movimientos {m} · Par {p}',
-    clear:'¡Nivel {n} ordenado!',done:'{m} movimientos · par {p}',next:'Siguiente nivel'},
+    clear:'¡Nivel {n} ordenado!',done:'{m} movimientos · par {p}',next:'Siguiente nivel',sound:'Efectos de sonido',done:'Listo'},
   pt:{title:'Ordene os Tubos',tip:'Toque num tubo e depois noutro para despejar. Só sobre a mesma cor ou num tubo vazio. Deixe cada cor no seu próprio tubo.',
     play:'Jogar · Nível {n}',cont:'Continuar · Nível {n}',stats:'Melhor nível {b} · {s} estrelas',level:'Nível {n}',moves:'Jogadas {m} · Par {p}',
-    clear:'Nível {n} resolvido!',done:'{m} jogadas · par {p}',next:'Próximo nível'},
+    clear:'Nível {n} resolvido!',done:'{m} jogadas · par {p}',next:'Próximo nível',sound:'Efeitos sonoros',done:'Pronto'},
   hi:{title:'ट्यूब सॉर्ट',tip:'एक ट्यूब पर टैप करें, फिर दूसरी पर डालने के लिए। सिर्फ़ उसी रंग पर या खाली ट्यूब में डालें। हर रंग को उसकी अपनी ट्यूब में लाएँ।',
     play:'खेलें · लेवल {n}',cont:'जारी रखें · लेवल {n}',stats:'सबसे अच्छा लेवल {b} · {s} सितारे',level:'लेवल {n}',moves:'चालें {m} · पार {p}',
-    clear:'लेवल {n} पूरा!',done:'{m} चालें · पार {p}',next:'अगला लेवल'}
+    clear:'लेवल {n} पूरा!',done:'{m} चालें · पार {p}',next:'अगला लेवल',sound:'साउंड इफ़ेक्ट',done:'ठीक है'}
 };
 let lang = 'en';
 const t = (k, v) => { let s = (STR[lang] && STR[lang][k]) || STR.en[k]; if (v) s = s.replace(/\{(\w+)\}/g, (m, x) => v[x] ?? m); return s; };
@@ -185,7 +195,7 @@ function makeLevel(L) {
 }
 
 // ---------- Save data (cloud save via SDK; resume mid-level by replaying moves) ----------
-const save = {v:1, level:1, best:0, stars:0, moves:[]};
+const save = {v:1, level:1, best:0, stars:0, moves:[], vol:1};
 let loaded = false;
 async function loadSave() {
   try {
@@ -194,6 +204,7 @@ async function loadSave() {
     if (d && typeof d === 'object') for (const k in save) if (typeof d[k] === typeof save[k] && Array.isArray(d[k]) === Array.isArray(save[k])) save[k] = d[k];
     save.level = Math.max(1, save.level | 0);
     save.moves = save.moves.filter(m => Array.isArray(m) && m.length === 2 && m.every(Number.isInteger));
+    save.vol = Math.max(0, Math.min(1, save.vol));
   } catch (e) { logWarn(); }
   loaded = true;
 }
@@ -210,16 +221,16 @@ let paused = false, clock = 0;
 const tween = (ms, fn) => new Promise(res => tasks.add({t: 0, d: ms, fn, res}));
 
 // ---------- Audio (synthesised; follows YouTube's audio setting) ----------
-let actx = null, sdkAudio = true;
+let actx = null, mg = null, sdkAudio = true;
 const audioOn = () => sdkAudio && !paused;
-function ensureAudio() { if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; } } if (actx.state === 'suspended' && audioOn()) actx.resume().catch(() => {}); }
+function ensureAudio() { if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; } } if (!mg) { mg = actx.createGain(); mg.gain.value = save.vol; mg.connect(actx.destination); } if (actx.state === 'suspended' && audioOn()) actx.resume().catch(() => {}); }
 function setAudioState() { if (!actx) return; audioOn() ? actx.resume().catch(() => {}) : actx.suspend().catch(() => {}); }
 function tone(f, d, type = 'sine', vol = .08, f2, delay = 0) {
-  if (!actx || !audioOn()) return;
+  if (!actx || !audioOn() || save.vol <= 0) return;
   const o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime + delay;
   o.type = type; o.frequency.setValueAtTime(f, t0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + d);
   g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(.0001, t0 + d);
-  o.connect(g).connect(actx.destination); o.start(t0); o.stop(t0 + d + .02);
+  o.connect(g).connect(mg || actx.destination); o.start(t0); o.stop(t0 + d + .02);
 }
 const sfx = {
   pick: () => tone(660, .06, 'sine', .06),
@@ -395,6 +406,14 @@ function frame(now) {
 
 // ---------- Input: touch, mouse, keyboard ----------
 const tap = (el, fn) => el.addEventListener('click', e => { e.currentTarget.blur(); ensureAudio(); fn(); });
+// ---------- Volume: sound effects only. YouTube's own mute (isAudioEnabled) always wins. ----------
+const volEl = $('vol');
+const showVol = () => { volEl.value = Math.round(save.vol * 100); $('volV').textContent = volEl.value + '%'; };
+const sndOpen = () => $('snd').classList.contains('show');
+const closeSnd = () => $('snd').classList.remove('show');
+volEl.addEventListener('input', () => { save.vol = volEl.value / 100; if (mg) mg.gain.value = save.vol; $('volV').textContent = volEl.value + '%'; });
+volEl.addEventListener('change', () => { persist(); ensureAudio(); tone(660, .12, 'sine', .08); });
+tap($('sndBtn'), () => { showVol(); $('snd').classList.add('show'); }); tap($('sndDone'), closeSnd);
 tap($('play'), startLevel); tap($('next'), startLevel);
 tap($('undo'), undo); tap($('restart'), restart); tap($('hint'), showHint);
 cv.addEventListener('pointerdown', e => {
@@ -406,6 +425,7 @@ cv.addEventListener('pointerdown', e => {
   if (hit >= 0) tapTube(hit); else sel = -1;
 });
 window.addEventListener('keydown', e => {
+  if (sndOpen()) { if (e.key === 'Escape' || e.key === 'Enter') closeSnd(); return; } // settings open: the slider gets the keys
   if (e.key === 'Escape') { if ($('win').classList.contains('show')) startLevel(); else sel = -1; return; } // never preventDefault on Esc
   if (paused) return;
   const overlay = $('menu').classList.contains('show') || $('win').classList.contains('show');

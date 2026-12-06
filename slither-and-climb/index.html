@@ -79,6 +79,9 @@ h2{margin:0;font-size:32px;line-height:1.05;color:var(--gold)}
 }
 button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){#dice.ready{animation:none}}
+#sndBtn{display:grid;place-items:center}#sndBtn svg{width:22px;height:22px}
+#vol{width:100%;height:40px;accent-color:var(--gold);cursor:pointer}
+.volv{font-size:15px;opacity:.75;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -91,7 +94,8 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
     </div>
     <div id="ctrl">
       <button id="dice" aria-label="Roll"><div class="die"><s></s><s></s><s></s><s></s><s></s><s></s><s></s><s></s><s></s></div></button>
-      <div id="tools"><button class="ib" id="home" aria-label="New game">↺</button></div>
+      <div id="tools"><button class="ib" id="home" aria-label="New game">↺</button>
+      <button class="ib" id="sndBtn" aria-label="Sound settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h3M13 17h7"/><circle cx="16" cy="7" r="2.3"/><circle cx="10" cy="17" r="2.3"/></svg></button></div>
     </div>
   </div>
 </div>
@@ -116,6 +120,13 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   </div>
 </div>
 
+<div class="ov" id="snd"><div class="card">
+  <h2 data-i="sound"></h2>
+  <input type="range" id="vol" min="0" max="100" step="5" aria-label="Sound effects volume">
+  <div class="volv" id="volV"></div>
+  <button class="big" id="sndDone" data-i="done"></button>
+</div></div>
+
 <script>
 {
 'use strict';
@@ -131,19 +142,19 @@ const STR = {
   en:{title:'Slither & Climb',cont:'Continue',newg:'New game',opp:'Opponents',board:'Board',b0:'Jungle',b1:'Desert',b2:'Night',play:'Play',you:'You',bot:'Bot {n}',
     yours:'Your turn — tap the die!',bots:'{n} is rolling…',ladder:'{n} climbed {a} → {b}!',snake:'{n} slid down {a} → {b}!',
     six:'A six! Roll again.',bounce:'Too far — bounced back!',win:'You win!',lose:'{n} wins!',again:'Play again',menu:'Menu',
-    pts:'+{p} points · {r} rolls',stats:'Wins {w} · Games {g} · Points {s}'},
+    pts:'+{p} points · {r} rolls',stats:'Wins {w} · Games {g} · Points {s}',sound:'Sound effects',done:'Done'},
   es:{title:'Repta y Trepa',cont:'Continuar',newg:'Nueva partida',opp:'Rivales',board:'Tablero',b0:'Selva',b1:'Desierto',b2:'Noche',play:'Jugar',you:'Tú',bot:'Bot {n}',
     yours:'¡Tu turno! Toca el dado.',bots:'{n} está tirando…',ladder:'¡{n} subió {a} → {b}!',snake:'¡{n} bajó {a} → {b}!',
     six:'¡Un seis! Tira otra vez.',bounce:'¡Te pasaste! Rebotas.',win:'¡Ganaste!',lose:'¡{n} gana!',again:'Otra vez',menu:'Menú',
-    pts:'+{p} puntos · {r} tiradas',stats:'Victorias {w} · Partidas {g} · Puntos {s}'},
+    pts:'+{p} puntos · {r} tiradas',stats:'Victorias {w} · Partidas {g} · Puntos {s}',sound:'Efectos de sonido',done:'Listo'},
   pt:{title:'Rasteja e Sobe',cont:'Continuar',newg:'Novo jogo',opp:'Rivais',board:'Tabuleiro',b0:'Selva',b1:'Deserto',b2:'Noite',play:'Jogar',you:'Você',bot:'Bot {n}',
     yours:'Sua vez! Toque no dado.',bots:'{n} está jogando…',ladder:'{n} subiu {a} → {b}!',snake:'{n} desceu {a} → {b}!',
     six:'Um seis! Jogue de novo.',bounce:'Passou! Voltou.',win:'Você venceu!',lose:'{n} venceu!',again:'Jogar de novo',menu:'Menu',
-    pts:'+{p} pontos · {r} jogadas',stats:'Vitórias {w} · Partidas {g} · Pontos {s}'},
+    pts:'+{p} pontos · {r} jogadas',stats:'Vitórias {w} · Partidas {g} · Pontos {s}',sound:'Efeitos sonoros',done:'Pronto'},
   hi:{title:'साँप और सीढ़ी दौड़',cont:'जारी रखें',newg:'नया खेल',opp:'विरोधी',board:'बोर्ड',b0:'जंगल',b1:'रेगिस्तान',b2:'रात',play:'खेलें',you:'आप',bot:'बॉट {n}',
     yours:'आपकी बारी — पासा दबाएँ!',bots:'{n} पासा फेंक रहा है…',ladder:'{n} सीढ़ी चढ़ा {a} → {b}!',snake:'{n} को साँप ने काटा {a} → {b}!',
     six:'छक्का! फिर से फेंकें।',bounce:'ज़्यादा हो गया — वापस!',win:'आप जीत गए!',lose:'{n} जीत गया!',again:'फिर खेलें',menu:'मेनू',
-    pts:'+{p} अंक · {r} चालें',stats:'जीत {w} · खेल {g} · अंक {s}'}
+    pts:'+{p} अंक · {r} चालें',stats:'जीत {w} · खेल {g} · अंक {s}',sound:'साउंड इफ़ेक्ट',done:'ठीक है'}
 };
 let lang = 'en';
 const t = (k, v) => { let s = (STR[lang] && STR[lang][k]) || STR.en[k] || k; if (v) s = s.replace(/\{(\w+)\}/g, (m, x) => v[x] ?? m); return s; };
@@ -174,7 +185,7 @@ function linePath(a, b) { const A = cellXY(a), B = cellXY(b), pts = []; for (let
 // ---------- State & save ----------
 // match = snapshot of the game in progress (null when none): board, token positions, roll counts, turn,
 // six streak, and `roll` = a die result already rolled but not yet moved (so closing the app can't re-roll it)
-const save = {v:2, wins:0, games:0, points:0, best:0, opp:1, board:0, match:null};
+const save = {v:2, wins:0, games:0, points:0, best:0, opp:1, board:0, match:null, vol:1};
 let B = BOARDS[0], jumps = {}, players = [], turn = 0, phase = 'menu', sixRun = 0, gameId = 0, lastCell = 0;
 let paused = false, clock = 0, sdkAudio = true, loaded = false;
 
@@ -184,6 +195,7 @@ async function loadSave() {
     const d = s ? JSON.parse(s) : null;
     if (d && typeof d === 'object') for (const k in save) if (k !== 'match' && typeof d[k] === typeof save[k]) save[k] = d[k];
     save.match = validMatch(d && d.match);
+    save.vol = Math.max(0, Math.min(1, save.vol));
   } catch (e) { logWarn(); }
   loaded = true;
 }
@@ -217,18 +229,18 @@ function update(dt) {
 }
 
 // ---------- Audio (synthesised, no files) ----------
-let actx = null;
+let actx = null, mg = null;
 const audioOn = () => sdkAudio && !paused;
 function ensureAudio() {
-  if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; } }
+  if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; } } if (!mg) { mg = actx.createGain(); mg.gain.value = save.vol; mg.connect(actx.destination); }
   if (actx.state === 'suspended' && audioOn()) actx.resume().catch(() => {});
 }
 function tone(f, d, type = 'square', vol = .06, f2, delay = 0) {
-  if (!actx || !audioOn()) return;
+  if (!actx || !audioOn() || save.vol <= 0) return;
   const o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime + delay;
   o.type = type; o.frequency.setValueAtTime(f, t0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + d);
   g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(.0001, t0 + d);
-  o.connect(g).connect(actx.destination); o.start(t0); o.stop(t0 + d + .02);
+  o.connect(g).connect(mg || actx.destination); o.start(t0); o.stop(t0 + d + .02);
 }
 const sfx = {
   tick: () => tone(700 + Math.random() * 300, .04, 'square', .03),
@@ -466,12 +478,21 @@ function tryRoll() { if (!paused && phase === 'await' && !players[turn].bot) pla
 
 // ---------- Input ----------
 const tap = (el, fn) => el.addEventListener('click', e => { e.currentTarget.blur(); ensureAudio(); fn(e); });
+// ---------- Volume: sound effects only. YouTube's own mute (isAudioEnabled) always wins. ----------
+const volEl = $('vol');
+const showVol = () => { volEl.value = Math.round(save.vol * 100); $('volV').textContent = volEl.value + '%'; };
+const sndOpen = () => $('snd').classList.contains('show');
+const closeSnd = () => $('snd').classList.remove('show');
+volEl.addEventListener('input', () => { save.vol = volEl.value / 100; if (mg) mg.gain.value = save.vol; $('volV').textContent = volEl.value + '%'; });
+volEl.addEventListener('change', () => { persist(); ensureAudio(); tone(660, .12, 'sine', .08); });
+tap($('sndBtn'), () => { showVol(); $('snd').classList.add('show'); }); tap($('sndDone'), closeSnd);
 tap(diceBtn, tryRoll);
 cv.addEventListener('pointerdown', () => { ensureAudio(); tryRoll(); });
 tap($('play'), newGame); tap($('cont'), continueGame); tap($('again'), newGame); tap($('toMenu'), toMenu); tap($('home'), toMenu);
 document.querySelectorAll('#oppSeg button').forEach(b => tap(b, () => { save.opp = +b.dataset.v; renderMenu(); persist(); }));
 document.querySelectorAll('#brdSeg button').forEach(b => tap(b, () => { save.board = +b.dataset.v; selectBoard(save.board); renderMenu(); persist(); }));
 window.addEventListener('keydown', e => {
+  if (sndOpen()) { if (e.key === 'Escape' || e.key === 'Enter') closeSnd(); return; } // settings open: the slider gets the keys
   if (e.key === 'Escape') { if ($('over').classList.contains('show')) toMenu(); return; }
   if (e.code !== 'Space' && e.code !== 'Enter') return;
   e.preventDefault(); if (e.repeat || paused) return; ensureAudio();
